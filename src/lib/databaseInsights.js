@@ -1,4 +1,4 @@
-export const isDatabase = s => s.span_kind === 'CLIENT' && ['mysql','postgresql','sqlite','redis','mongodb'].includes(s.db_system)
+export const isDatabase = s => s.span_kind === 'CLIENT' && ['mysql','postgresql','sqlite','redis','mongodb','mariadb'].includes(s.db_system)
 const operations = new Set(['SELECT','INSERT','UPDATE','DELETE','CREATE','ALTER','DROP','BEGIN','COMMIT','ROLLBACK','GET','SET','DEL','FIND','FINDONE','AGGREGATE','COUNT','PING','EXECUTE'])
 export const databaseName = s => `${s.db_system === 'mysql' ? 'MySQL' : s.db_system} ${operations.has(s.db_operation) ? s.db_operation : 'query'}`
 export function databaseOutcome(s) {
@@ -8,7 +8,11 @@ export function databaseOutcome(s) {
   return 'Failed · database operation failure'
 }
 export function requestEvidence(spans, request, threshold=500, countThreshold=10) {
-  const database = spans.filter(s => isDatabase(s) && s.trace_id === request.trace_id)
+  const candidates = spans.filter(s => isDatabase(s) && s.trace_id === request.trace_id)
+  const parents = new Set()
+  const index = new Map(spans.filter(s=>s.trace_id === request.trace_id).map(s=>[s.span_id,s]))
+  for (const span of candidates) { let parent=span.parent_span_id; const seen=new Set([span.span_id]); while(parent && !seen.has(parent)) { seen.add(parent); const ancestor=index.get(parent); if(!ancestor || ancestor.service_name !== span.service_name) break; if(ancestor.db_system === span.db_system) parents.add(parent); parent=ancestor.parent_span_id } }
+  const database = candidates.filter(s=>!parents.has(s.span_id))
   const durations = database.map(s => s.duration_ms).filter(Number.isFinite)
   return { database, count: database.length, warning: database.length >= countThreshold,
     slow: database.filter(s => s.duration_ms > threshold).length,
