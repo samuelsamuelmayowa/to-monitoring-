@@ -17,7 +17,7 @@ export function decodeSpans(result, traceId) {
       || row.duration_ms != null && !(typeof row.duration_ms === 'number' && Number.isFinite(row.duration_ms) && row.duration_ms >= 0)
       || row.http_status != null && !(Number.isInteger(row.http_status) && row.http_status >= 100 && row.http_status <= 599)
       || ['id', 'http_method', 'http_route', 'span_name', 'environment', 'service_version', 'db_system', 'db_operation', 'error_type'].some(key => row[key] != null && (typeof row[key] !== 'string' || row[key].length > 200))
-      || row.span_kind != null && !['SERVER', 'CLIENT'].includes(row.span_kind)
+      || row.span_kind != null && !['SERVER', 'CLIENT', 'INTERNAL'].includes(row.span_kind)
       || !row.started_at && !row.received_at
       || ['received_at', 'started_at'].some(key => row[key] != null && (typeof row[key] !== 'string' || !Number.isFinite(Date.parse(row[key]))))) throw new Error('The trace response contains invalid spans.')
     const key = `${row.trace_id}:${row.span_id}`
@@ -71,7 +71,7 @@ export function traceForest(spans) {
 
 const emptyList = () => ({ spans: [], loading: false, loaded: false, error: '', truncated: false, loadedAt: null })
 const emptyDetail = () => ({ ...emptyList(), traceId: null })
-export function createTraceExplorerStore({ request = monitoringRequest, now = Date.now } = {}) {
+export function createTraceExplorerStore({ request = monitoringRequest, now = Date.now, historical = false } = {}) {
   let state = { projectId: null, list: emptyList(), detail: emptyDetail() }
   let listVersion = 0, detailVersion = 0, listAbort, detailAbort
   const listeners = new Set()
@@ -95,7 +95,7 @@ export function createTraceExplorerStore({ request = monitoringRequest, now = Da
   function selectProject(projectId) {
     if (projectId === state.projectId) return
     cancel(); update({ projectId, list: emptyList(), detail: emptyDetail() })
-    if (projectId) void refresh()
+    if (projectId && !historical) void refresh()
   }
   function closeTrace() { detailVersion++; detailAbort?.abort(); update({ detail: emptyDetail() }) }
   async function openTrace(traceId) {
@@ -105,7 +105,20 @@ export function createTraceExplorerStore({ request = monitoringRequest, now = Da
     const signal = detailAbort.signal, version = ++detailVersion, projectId = state.projectId
     update({ detail: { ...emptyDetail(), traceId, loading: true } })
     try {
-      const result = decodeSpans(await request(`/projects/${encodeURIComponent(projectId)}/spans?trace_id=${traceId}&limit=100`, { signal }), traceId)
+      let result
+      if (historical) {
+        const end = now(), params = new URLSearchParams({ trace_id: traceId, limit: '100', start: new Date(end - 604800000).toISOString(), end: new Date(end).toISOString() })
+        const spans = []; let cursor = null
+        do {
+          if (cursor) params.set('cursor', cursor)
+          const page = await request(`/projects/${encodeURIComponent(projectId)}/search?${params}`, { signal })
+          const decoded = decodeSpans(page, traceId)
+          spans.push(...decoded.spans); cursor = page.next_cursor || null
+        } while (cursor && spans.length < 1000 && !signal.aborted)
+        const ids = new Set(spans.map(row => row.span_id))
+        if (ids.size !== spans.length) throw new Error('Duplicate spans across trace pages')
+        result = { spans, truncated: !!cursor, historical: true }
+      } else result = decodeSpans(await request(`/projects/${encodeURIComponent(projectId)}/spans?trace_id=${traceId}&limit=100`, { signal }), traceId)
       if (version !== detailVersion || signal.aborted) return
       update({ detail: { ...result, traceId, loaded: true, loading: false, error: '', loadedAt: now() } })
     } catch (error) {

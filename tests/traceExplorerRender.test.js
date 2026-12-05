@@ -44,7 +44,7 @@ test('renders distinct list loading, storage error, empty and filtered-empty sta
 test('trace detail renders correlated dependencies, gaps and allowlisted fields without raw data', () => {
   const child = { ...span, span_id: '2'.repeat(16), parent_span_id: spanId, span_kind: 'CLIENT', span_name: 'mysql SELECT', http_method: null, http_route: null, http_status: null, db_system: 'mysql', db_operation: 'SELECT', span_error: true, error_type: 'TimeoutError', secret: 'DO_NOT_EXPOSE', attributes: { sql: 'DO_NOT_EXPOSE' } }
   const orphan = { ...span, span_id: '3'.repeat(16), parent_span_id: '9'.repeat(16) }
-  const html = renderToStaticMarkup(createElement(Detail, { detail: { ...list, traceId, spans: [span, child, orphan], truncated: true } }))
+  const html = renderToStaticMarkup(createElement(Detail, { initialTechnical: true, detail: { ...list, traceId, spans: [span, child, orphan], truncated: true } }))
   for (const text of ['mysql SELECT', 'CLIENT', 'Parent span not returned', 'Trace results may be truncated', 'TimeoutError', 'Database operation', 'Parent span ID']) assert.ok(html.includes(text), text)
   assert.match(html, /--te-depth:1/)
   assert.ok(!html.includes('DO_NOT_EXPOSE'))

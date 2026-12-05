@@ -52,7 +52,7 @@ export function TraceExplorerView({ projectState, currentId, state, filters = de
             </section>
             <section className="ws-card te-results" aria-label="HTTP server spans" aria-busy={list.loading}>
               <div className="te-results-heading"><div><h2>{project?.name}</h2><p>{list.loaded ? `${rows.length} matching of ${list.spans.length} loaded server spans` : 'HTTP server spans'}{list.loadedAt ? ` · Refreshed ${date(new Date(list.loadedAt).toISOString())}` : ''}</p></div><span className="ws-badge ws-gray">100-span response limit</span></div>
-              {/* {list.truncated && <p className="te-warning" role="status">Results may be truncated. The API limit was reached or the server flagged a partial response. This is not complete trace history; pagination is unavailable.</p>} */}
+              {list.truncated && <p className="te-warning" role="status">Results may be truncated. The API limit was reached or the server flagged a partial response. This is not complete trace history; pagination is unavailable in this legacy view.</p>}
               {list.loading ? <div className="te-state" role="status">Loading HTTP server spans…</div>
                 : list.error ? <div className="ws-error" role="alert">Unable to load traces: {list.error} <button className="ws-secondary" onClick={onRefresh}>Retry traces</button></div>
                   : list.loaded && !list.spans.length ? <div className="te-state"><h3>No stored HTTP server spans returned</h3><p>Confirm telemetry is arriving for this application. Data may also have expired under retention.</p></div>
@@ -66,8 +66,12 @@ export function TraceExplorerView({ projectState, currentId, state, filters = de
 
 function Status({ span }) { return <span className={`te-status ${span.http_status >= 500 ? 'te-error' : span.http_status >= 400 ? 'te-amber' : ''}`}>{span.http_status ?? '—'}</span> }
 
-export function TraceDetail({ projectId, detail, onRetry, onClose }) {
+export function TraceDetail({ projectId, detail, onRetry, onClose, initialTechnical = false }) {
   const heading = useRef(null)
+  const [technical, setTechnical] = useState(initialTechnical)
+  const [collapsed, setCollapsed] = useState(new Set())
+  const [selected, setSelected] = useState(null)
+  const [zoom, setZoom] = useState(1)
   useEffect(() => { heading.current?.focus() }, [detail.traceId])
   const forest = traceForest(detail.spans)
   const times = detail.spans.map(spanTime).filter(Number.isFinite)
@@ -75,28 +79,35 @@ export function TraceDetail({ projectId, detail, onRetry, onClose }) {
   const end = Math.max(start, ...detail.spans.map(span => (Number.isFinite(spanTime(span)) ? spanTime(span) : start) + (span.duration_ms || 0)))
   const window = end - start || 1
   const hasClient = detail.spans.some(span => span.span_kind === 'CLIENT')
+  const hidden = new Set()
+  const visibleForest = forest.filter(({ span }) => {
+    if (hidden.has(span.parent_span_id) || collapsed.has(span.parent_span_id)) { hidden.add(span.span_id); return false }
+    return true
+  })
   return <section className="ws-card te-detail" aria-label="Trace detail" aria-busy={detail.loading}>
     <div className="te-results-heading"><div><h2 ref={heading} tabIndex={-1}>Available trace spans</h2><code className="te-id">{detail.traceId}</code></div><button className="ws-secondary" onClick={onClose}><X size={16}/>Close trace</button></div>
-    <p className="te-scope">Up to 100 stored spans for this trace in the selected application. Sampling, retention and excluded spans can leave gaps. Parent-child relationships use only returned IDs; no missing spans are reconstructed.</p>
+    <p className="te-scope">Up to {detail.historical ? '1,000' : '100'} stored spans for this trace in the selected application. Sampling, retention and excluded spans can leave gaps. Parent-child relationships use only returned IDs; no missing spans are reconstructed.</p>
+    <div className="perf-controls"><button className="ws-secondary" aria-pressed={!technical} onClick={() => setTechnical(false)}>Simple view</button><button className="ws-secondary" aria-pressed={technical} onClick={() => setTechnical(true)}>Technical view</button><label>Timeline zoom<select value={zoom} onChange={e => setZoom(Number(e.target.value))}>{[1,2,4].map(v => <option key={v} value={v}>{v}×</option>)}</select></label></div>
     {detail.truncated && <p role="status" className="te-warning">Trace results may be truncated. The full trace cannot be confirmed and additional pages are unavailable.</p>}
     {detail.loading ? <p role="status" className="te-state">Loading available trace spans…</p>
       : detail.error ? <div className="ws-error" role="alert">Unable to load trace detail: {detail.error} <button className="ws-secondary" onClick={onRetry}>Retry trace detail</button><p>Trace ID queries require the backend advanced read capability. This does not require enabling dependency ingestion.</p></div>
         : detail.loaded && !detail.spans.length ? <p className="te-state">No spans returned for this trace. It may have expired or no longer be available.</p>
           : <>
-            {!hasClient && detail.loaded && <p className="te-scope">No dependency spans returned. Only available spans are shown; this does not prove the request had no dependencies.</p>}
-            <RequestInsights spans={detail.spans} projectId={projectId} truncated={detail.truncated}/><ol className="te-span-tree" aria-label="Available span hierarchy">{forest.map(({ span, depth, missingParent, detached }) => {
+            {!hasClient && detail.loaded && <p className="te-scope">This request was recorded, but detailed internal operations are not available. Additional instrumentation may be required to investigate the cause of the response time. No dependency spans returned; this does not prove the request had no dependencies.</p>}
+            <RequestInsights spans={detail.spans} projectId={projectId} truncated={detail.truncated}/><ol className="te-span-tree" aria-label="Available span hierarchy">{visibleForest.map(({ span, depth, missingParent, detached }) => {
               const left = Math.max(0, Math.min(100, (spanTime(span) - start) / window * 100)) || 0
               const width = Math.max(0.6, Math.min(100 - left, (span.duration_ms || 0) / window * 100))
-              return <li key={span.span_id} className="te-span" style={{ '--te-depth': Math.min(depth, 8) }}>
-                <div className="te-span-top"><span className="ws-badge ws-purple">{span.span_kind || 'Kind unavailable'}</span><strong>{label(span)}</strong><span>{span.service_name}</span><span className="te-number">{duration(span.duration_ms)}</span>{span.span_error && <span className="te-error">Error</span>}</div>
-                <div className="te-timeline" role="img" aria-label={`Starts ${Math.max(0, spanTime(span) - start).toFixed(3)} ms after first available span; duration ${duration(span.duration_ms)}`}><span style={{ left: `${left}%`, width: `${width}%` }}/></div>
+              const hasChildren = detail.spans.some(child => child.parent_span_id === span.span_id)
+              return <li key={span.span_id} className={`te-span ${selected === span.span_id ? 'te-selected' : ''}`} style={{ '--te-depth': Math.min(depth, 8) }}>
+                <div className="te-span-top">{hasChildren && <button className="ws-secondary" aria-expanded={!collapsed.has(span.span_id)} aria-label={`Toggle children of ${label(span)}`} onClick={() => setCollapsed(previous => { const next = new Set(previous); if (next.has(span.span_id)) next.delete(span.span_id); else next.add(span.span_id); return next })}>{collapsed.has(span.span_id) ? '+' : '−'}</button>}<span className="ws-badge ws-purple">{span.span_kind || 'Kind unavailable'}</span><button className="te-trace-link" aria-pressed={selected === span.span_id} onClick={() => setSelected(span.span_id)}><strong>{label(span)}</strong></button><span>{span.service_name}</span><span className="te-number">{duration(span.duration_ms)}</span>{span.span_error && <span className="te-error">Error</span>}</div>
+                <div className="te-zoom-scroll"><div className="te-timeline" style={{ width: `${zoom*100}%` }} role="img" aria-label={`Starts ${Math.max(0, spanTime(span) - start).toFixed(3)} ms after first available span; duration ${duration(span.duration_ms)}`}><span style={{ left: `${left}%`, width: `${width}%` }}/></div></div>
                 {missingParent && <p className="te-relation">Parent span not returned</p>}{detached && <p className="te-relation">Unresolved or cyclic parent relationship</p>}
                 {depth > 8 && <p className="te-relation">Depth {depth}; visual indentation capped</p>}
-                <details><summary>Span details · <code>{span.span_id}</code></summary><dl className="te-span-fields">{[
+                {technical && <details open={selected === span.span_id}><summary>Span details · <code>{span.span_id}</code></summary><dl className="te-span-fields">{[
                   ['Span ID', span.span_id], ['Parent span ID', span.parent_span_id], ['Trace ID', span.trace_id], ['Started', date(span.started_at)], ['Received', date(span.received_at)],
                   ['HTTP method', span.http_method], ['Normalized endpoint', span.http_route], ['HTTP status', span.http_status], ['Environment', span.environment], ['Service version', span.service_version],
                   ['Database system', span.db_system], ['Database operation', span.db_operation], ['Error type', span.error_type],
-                ].map(([key, value]) => <div key={key}><dt>{key}</dt><dd>{value ?? 'Unavailable'}</dd></div>)}</dl></details>
+                ].map(([key, value]) => <div key={key}><dt>{key}</dt><dd>{value ?? 'Unavailable'}</dd></div>)}</dl></details>}
               </li>
             })}</ol>
           </>}

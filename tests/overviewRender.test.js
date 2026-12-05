@@ -20,8 +20,8 @@ const card = (html, label) => html.split('<article').find(part => part.includes(
 test('Overview renders one registered application and zero spans without claiming connection', () => {
   const html = render(ready)
   assert.match(card(html, 'Applications'), /<strong>1<\/strong>/)
-  assert.match(card(html, 'HTTP Server Spans'), /<strong>0<\/strong>/)
-  assert.match(card(html, 'Connected Applications'), /<strong>0<\/strong>/)
+  assert.match(card(html, 'Recorded HTTP Requests'), /<strong>0<\/strong>/)
+  assert.match(card(html, 'Recently Reporting Applications'), /<strong>0<\/strong>/)
   assert.match(html, /2 of 3 complete/)
   assert.match(html, /67%/)
   assert.ok(!html.includes('20% Preview'))
@@ -32,7 +32,7 @@ test('Overview renders one registered application and zero spans without claimin
 test('Overview renders telemetry errors as unavailable while keeping the application count', () => {
   const html = render({ ...ready, statuses: { mafa: { error: 'Connection status failed' } } })
   assert.match(card(html, 'Applications'), /<strong>1<\/strong>/)
-  assert.match(card(html, 'HTTP Server Spans'), /<strong>—<\/strong>/)
+  assert.match(card(html, 'Recorded HTTP Requests'), /<strong>—<\/strong>/)
   assert.match(html, /role="alert"/)
   assert.match(html, /Connection status failed/)
 })

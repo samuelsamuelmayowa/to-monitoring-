@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { monitoringRequest } from '../lib/monitoringApi'
 import { isDatabase, databaseName, databaseOutcome, requestEvidence, timelinePositions } from '../lib/databaseInsights'
 import { Help } from './LearnMonitoring'
+import { requestAttribution } from '../lib/requestAttribution'
 
 function storedThreshold(key, fallback) { try { const value = Number(localStorage.getItem(key)); return Number.isFinite(value) && value >= 1 && value <= 86400000 ? value : fallback } catch { return fallback } }
 
@@ -16,10 +17,12 @@ export function RequestInsights({ spans, projectId, truncated }) {
   if (!request) return <p>No HTTP SERVER span returned; request interpretation is unavailable.</p>
   const evidence = requestEvidence(spans, request, threshold, countThreshold)
   const timed = timelinePositions([request, ...evidence.database])
+  const attribution = requestAttribution(spans, request)
   return <section className="db-insights"><h3>Request performance <Help term="Database latency"/></h3>
     <label className="te-field">HTTP request<select value={request.span_id} onChange={e => select(e.target.value)}>{requests.map(s => <option key={s.span_id} value={s.span_id}>{s.http_method} {s.http_route || 'Route unavailable'} · {s.span_id}</option>)}</select></label>
     <p>This HTTP request took {request.duration_ms ?? 'unknown'} ms. {evidence.count} database operations share its Trace ID. {evidence.slowest !== null && `The slowest recorded database call took ${evidence.slowest} ms.`} {evidence.errors ? `${evidence.errors} database error flags recorded.` : 'No database error is recorded in the available spans.'} Unflagged database outcomes are unknown.</p>
     <p className="te-scope">Trace correlation does not prove that every operation belongs to this request when multiple SERVER spans share a trace. Sampling, excluded spans, seven-day retention{truncated ? ' and a reached response limit' : ''} may make counts incomplete. Durations include client waiting and network time; overlapping durations must not be added as database-caused request time.</p>
+    {attribution && <details><summary>Observed request-time coverage</summary><dl className="te-span-fields">{Object.entries(attribution).map(([key,value]) => <div key={key}><dt>{key.replaceAll('_',' ')}</dt><dd>{value.toFixed(3)} ms</dd></div>)}</dl><p>These mutually exclusive wall-clock intervals use verified descendant spans clipped to the request window. Nested calls are counted once; simultaneous categories are listed separately. This describes instrumentation coverage, not a proven cause of delay. Unattributed time may include missing instrumentation, waiting or execution; it is not measured application CPU time.</p></details>}
     <div className="te-controls"><label className="te-field">Slow database call threshold (ms)<input type="number" min="1" max="86400000" value={threshold} onChange={e => update('db-slow', e.target.value, setThreshold)}/></label><label className="te-field">Operation count warning<input type="number" min="1" max="86400000" value={countThreshold} onChange={e => update('db-count', e.target.value, setCountThreshold)}/></label></div>
     <p className="te-scope">Browser-only settings for this project. Starting suggestions: 500 ms and 10 operations. Warnings invite investigation and do not confirm a defect.</p>
     {evidence.warning && <p className="te-warning">{evidence.count} database operations recorded for this trace. Review whether repeated database access is necessary. Repetition can suggest N+1 access, but tracing alone does not prove it.</p>}

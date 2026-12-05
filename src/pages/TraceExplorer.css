@@ -22,3 +22,5 @@
 .db-insights { border-block: 1px solid #e2e8f0; padding-block: 16px; margin-block: 16px; }
 .db-insights select { max-width: 100%; }
 @media(max-width:600px) { .learn-help[open] > div { position: fixed; left: 5vw; top: 20vh; width: 90vw; box-sizing: border-box; } }
+
+.te-zoom-scroll{overflow-x:auto}.te-span.te-selected{outline:2px solid #8150be;outline-offset:2px}

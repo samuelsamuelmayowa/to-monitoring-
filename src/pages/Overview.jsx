@@ -2,7 +2,7 @@ import { Help } from './LearnMonitoring'
 import { Activity, ArrowRight, BookOpen, Check, Clock3, Code2, Coffee, Layers, Lightbulb, Network, PlusCircle, RefreshCw, Rocket, Terminal, UserRound, Zap } from 'lucide-react'
 import { summarizeWorkspace } from '../lib/workspaceOverview.js'
 
-export default function Overview({ state, onRefresh, onApplications }) {
+export default function Overview({ state, onRefresh, onApplications, onInvestigate }) {
   const summary = summarizeWorkspace(state)
   const format = value => value === null ? '—' : value.toLocaleString()
   const hasApplications = state.projects.length > 0
@@ -10,8 +10,8 @@ export default function Overview({ state, onRefresh, onApplications }) {
   const current = summary.steps.slice(0, 3).find(step => step.state !== 'Done')
   const metrics = [
     [Network, format(summary.applications), 'Applications', state.loading ? 'Loading' : summary.applications === null ? 'Unavailable' : hasApplications ? 'Registered' : 'Empty', 'purple'],
-    [Terminal, format(summary.spans), 'HTTP Server Spans', state.metricsLoading ? 'Loading' : summary.spans === null ? 'Unavailable' : 'Stored · 7 days', 'gray'],
-    [Activity, format(summary.connectedApplications), 'Connected Applications', state.metricsLoading ? 'Checking' : summary.connectedApplications === null ? 'Unavailable' : summary.connected ? 'Receiving traces' : 'Not connected', summary.connected ? 'green' : 'gray'],
+    [Terminal, format(summary.spans), 'Recorded HTTP Requests', state.metricsLoading ? 'Loading' : summary.spans === null ? 'Unavailable' : 'Stored · 7 days', 'gray'],
+    [Activity, format(summary.connectedApplications), 'Recently Reporting Applications', state.metricsLoading ? 'Checking' : summary.connectedApplications === null ? 'Unavailable' : summary.connected ? 'Receiving traces' : 'No recent HTTP telemetry', summary.connected ? 'green' : 'gray'],
     [UserRound, 'Personal', 'Workspace', 'Your account', 'purple'],
   ]
   return <>
@@ -21,6 +21,12 @@ export default function Overview({ state, onRefresh, onApplications }) {
     {state.error && <div role="alert" className="ws-error">Unable to load applications: {state.error} <button className="ws-secondary" onClick={onRefresh}>Retry</button></div>}
     {!state.metricsLoading && summary.telemetryError && <div role="alert" className="ws-error">{summary.telemetryError} Application counts are shown separately; unavailable telemetry is not counted as zero. <button className="ws-secondary" onClick={onRefresh}>Retry telemetry</button></div>}
     <section className="ws-metrics" aria-label="Workspace metrics">{metrics.map(([Icon, value, label, badge, color]) => <article className={`ws-metric ws-card ${label === 'Workspace' ? 'ws-metric-personal' : ''}`} key={label}><div><span className="ws-metric-icon"><Icon size={19}/></span><span className={`ws-badge ws-${color}`}>{badge}</span></div><strong>{value}</strong><p>{label}</p></article>)}</section>
+    <section className="ws-card perf-panel"><h2>Application health</h2><p>Telemetry activity describes captured requests. Availability requires independent checks and is not configured. Missing requests do not prove an outage.</p><div className="te-table-wrap"><table className="te-table"><caption>Registered applications and available telemetry evidence</caption><thead><tr><th>Application</th><th>Environment / runtime</th><th>HTTP telemetry activity</th><th>Last HTTP / database telemetry</th><th>Recorded requests · retention</th><th>Availability</th><th>Investigate</th></tr></thead><tbody>{state.projects.map(project => {
+      const status = state.statuses[project.id]?.data
+      const activity = !status ? 'Unknown' : status.connected ? 'Recently reporting' : status.has_received ? 'No recent HTTP telemetry' : 'Never received HTTP telemetry'
+      const date = value => value ? new Date(value).toLocaleString() : 'Not collected'
+      return <tr key={project.id}><td>{project.name}</td><td>{project.environment || 'Unknown'} / {project.runtime || 'Unknown'}</td><td>{activity}</td><td>{date(status?.http_last_seen_at || status?.last_seen_at)}<br/>{date(status?.database_last_seen_at)}</td><td>{status ? status.span_count : 'Unknown'}</td><td>Not configured</td><td><button className="ws-secondary" onClick={() => onInvestigate?.(project.id)}>Investigate performance</button></td></tr>
+    })}</tbody></table></div><details><summary>Missing telemetry? Investigate these possibilities</summary><p>No traffic, stopped application, invalid ingestion credentials, OpenTelemetry initialization, exporter delivery, networking, sampling or processing delays can explain missing telemetry. These are possible explanations; verify exporter diagnostics and send an authorized test request. Heartbeat and log collection are not configured.</p></details></section>
     <div className="ws-content-grid"><div className="ws-column">
       <section className="ws-card ws-connect"><div className="ws-section-eyebrow"><span className="ws-rocket"><Rocket size={20}/></span><span className="ws-badge ws-purple">{checking ? 'Checking setup…' : summary.progress === null ? 'Setup status unavailable' : `${summary.verified} of 3 complete`}</span></div>
         <h2>{summary.connected ? 'Your application is connected' : hasApplications ? 'Connect Your Registered Application' : 'Let’s Connect Your First Application'}</h2>
