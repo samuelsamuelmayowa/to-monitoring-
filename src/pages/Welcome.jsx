@@ -8,7 +8,7 @@ import { useAuth } from '../context/AuthContext'
 export default function Welcome() {
   const { user } = useAuth()
   return (
-    <div className="relative isolate min-h-screen overflow-hidden bg-[#0b1022] text-white">
+    <div className="welcome-page relative isolate min-h-screen overflow-hidden bg-[#0b1022] text-white">
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 opacity-80"
         style={{
           backgroundImage: 'radial-gradient(ellipse at 8% 16%, rgba(124,58,237,0.3), transparent 37%),radial-gradient(ellipse at 90% 75%, rgba(236,72,153,0.13),transparent 34%),linear-gradient(rgba(255,255,255,0.022) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,0.022) 1px,transparent 1px)',
