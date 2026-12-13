@@ -16,7 +16,7 @@ const traceId = 'a'.repeat(32), spanId = '1'.repeat(16)
 const span = { trace_id: traceId, span_id: spanId, parent_span_id: null, span_kind: 'SERVER', started_at: '2026-11-26T10:00:00Z', received_at: '2026-11-26T10:00:00Z', duration_ms: 12.5, service_name: 'mafaconnect-api', http_method: 'GET', http_route: '/products/:id', http_status: 200, span_error: false }
 const projects = [{ id: 'mafa', name: 'MAFACONNECT API', environment: 'production' }, { id: 'other', name: 'Other API', environment: 'test' }]
 const list = { spans: [span], loading: false, loaded: true, error: '', truncated: false, loadedAt: Date.parse(span.received_at) }
-const props = { currentId: 'mafa', projectState: { projects, loading: false, error: '', applicationCount: 2 }, state: { projectId: 'mafa', list, detail: {} }, filters: { ...defaultFilters, range: 'all' } }
+const props = { currentId: 'mafa', projectState: { projects, loading: false, error: '', applicationCount: 2 }, state: { projectId: 'mafa', list, detail: {} }, filters: { ...defaultFilters, range: 'all' }, onRefresh: () => {} }
 const render = changes => renderToStaticMarkup(createElement(View, { ...props, ...changes }))
 
 test('Trace Explorer renders real supported fields, application choices and bounded filter scope', () => {

@@ -1,0 +1,8 @@
+.observation-page select,.observation-page input{font:inherit;color:var(--ws-text);background:var(--theme-surface,#fff);border:1px solid var(--theme-border,#d5cce0);border-radius:8px;padding:8px;max-width:100%}
+.obs-advanced{font-size:12px;flex:1 1 170px}.obs-advanced summary{cursor:pointer;padding:10px}.obs-advanced[open]{display:grid;gap:10px}
+.workspace-shell .obs-small{font-size:11px;padding:6px 9px;min-height:30px;display:inline-flex;margin:3px}
+.obs-trace-backdrop{position:fixed;inset:0;z-index:80;background:#080c1680;display:flex;justify-content:flex-end}
+.obs-trace-panel{height:100dvh;width:min(960px,94vw);overflow:auto;background:var(--theme-surface,#faf8ff);box-shadow:-12px 0 45px #0003;padding:20px;color:var(--ws-text)}
+.obs-trace-panel .te-detail{margin:0}.obs-trace-panel .te-controls{grid-template-columns:repeat(2,minmax(0,1fr))}.obs-trace-panel .te-span{margin-left:min(calc(var(--te-depth)*12px),72px)}
+.observation-page .te-table th{position:sticky;top:0}.observation-page .te-table td{padding:10px}.observation-page .te-table button{white-space:nowrap}
+@media(max-width:640px){.obs-trace-panel{width:100vw;padding:10px}.observation-page .te-heading{align-items:start}.observation-page .perf-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}

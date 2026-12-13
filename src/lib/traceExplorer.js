@@ -1,8 +1,9 @@
 import { monitoringRequest } from './monitoringApi.js'
+import { monitoringDiagnostic } from './monitoringDiagnostics.js'
 
 const TRACE = /^(?!0{32}$)[0-9a-f]{32}$/
 const SPAN = /^(?!0{16}$)[0-9a-f]{16}$/
-const fields = ['id', 'received_at', 'started_at', 'service_name', 'trace_id', 'span_id', 'http_method', 'http_route', 'http_status', 'duration_ms', 'span_error', 'parent_span_id', 'span_kind', 'span_name', 'environment', 'service_version', 'db_system', 'db_operation', 'error_type']
+const fields = ['id', 'received_at', 'started_at', 'service_name', 'trace_id', 'span_id', 'http_method', 'http_route', 'http_status', 'duration_ms', 'span_error', 'parent_span_id', 'span_kind', 'span_name', 'environment', 'service_version', 'db_system', 'db_operation', 'error_type', 'db_namespace', 'db_collection', 'db_layer', 'operation_status']
 export const defaultFilters = { range: '24h', status: 'all', field: 'all', search: '' }
 const ranges = { '15m': 900000, '1h': 3600000, '24h': 86400000, '7d': 604800000 }
 const searchFields = { service: ['service_name'], endpoint: ['http_route'], method: ['http_method'], trace: ['trace_id'], span: ['span_id'], all: ['service_name', 'http_route', 'http_method', 'trace_id', 'span_id'] }
@@ -16,7 +17,7 @@ export function decodeSpans(result, traceId) {
       || row.parent_span_id != null && !SPAN.test(row.parent_span_id)
       || row.duration_ms != null && !(typeof row.duration_ms === 'number' && Number.isFinite(row.duration_ms) && row.duration_ms >= 0)
       || row.http_status != null && !(Number.isInteger(row.http_status) && row.http_status >= 100 && row.http_status <= 599)
-      || ['id', 'http_method', 'http_route', 'span_name', 'environment', 'service_version', 'db_system', 'db_operation', 'error_type'].some(key => row[key] != null && (typeof row[key] !== 'string' || row[key].length > 200))
+      || ['id', 'http_method', 'http_route', 'span_name', 'environment', 'service_version', 'db_system', 'db_operation', 'error_type', 'db_namespace', 'db_collection', 'db_layer', 'operation_status'].some(key => row[key] != null && (typeof row[key] !== 'string' || row[key].length > 200))
       || row.span_kind != null && !['SERVER', 'CLIENT', 'INTERNAL'].includes(row.span_kind)
       || !row.started_at && !row.received_at
       || ['received_at', 'started_at'].some(key => row[key] != null && (typeof row[key] !== 'string' || !Number.isFinite(Date.parse(row[key]))))) throw new Error('The trace response contains invalid spans.')
@@ -69,7 +70,7 @@ export function traceForest(spans) {
   return output
 }
 
-const emptyList = () => ({ spans: [], loading: false, loaded: false, error: '', truncated: false, loadedAt: null })
+const emptyList = () => ({ spans: [], loading: false, loaded: false, error: '', diagnostic: null, truncated: false, loadedAt: null })
 const emptyDetail = () => ({ ...emptyList(), traceId: null })
 export function createTraceExplorerStore({ request = monitoringRequest, now = Date.now, historical = false } = {}) {
   let state = { projectId: null, list: emptyList(), detail: emptyDetail() }
@@ -89,7 +90,7 @@ export function createTraceExplorerStore({ request = monitoringRequest, now = Da
       update({ list: { ...result, loaded: true, loading: false, error: '', loadedAt: now() } })
     } catch (error) {
       if (version !== listVersion || signal.aborted) return
-      update({ list: { ...emptyList(), error: error.message || 'Unable to load traces.' } })
+      update({ list: { ...emptyList(), error: error.message || 'Unable to load traces.', diagnostic: monitoringDiagnostic(error) } })
     }
   }
   function selectProject(projectId) {
@@ -123,7 +124,7 @@ export function createTraceExplorerStore({ request = monitoringRequest, now = Da
       update({ detail: { ...result, traceId, loaded: true, loading: false, error: '', loadedAt: now() } })
     } catch (error) {
       if (version !== detailVersion || signal.aborted) return
-      update({ detail: { ...emptyDetail(), traceId, error: error.message || 'Unable to load this trace.' } })
+      update({ detail: { ...emptyDetail(), traceId, error: error.message || 'Unable to load this trace.', diagnostic: monitoringDiagnostic(error) } })
     }
   }
   return { getSnapshot: () => state, subscribe(listener) { listeners.add(listener); return () => listeners.delete(listener) }, selectProject, refresh, openTrace, closeTrace, cancel }

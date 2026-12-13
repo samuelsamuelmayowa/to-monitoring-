@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Phase 2A browser verification</title></head>
+<body>
+<p id="result" role="status">Running local fixture checks</p>
+<iframe title="Isolated monitoring fixture" src="./phase2a-preview.html" width="1100" height="700"></iframe>
+<script type="module">
+  const result = document.getElementById('result')
+  const fixture = document.querySelector('iframe')
+  const modes = {
+    performance:['Application Performance','Investigate supporting requests'],
+    endpoints:['API & Endpoint Explorer','Filter endpoint'],
+    traces:['Trace Explorer','Investigate trace'],
+    database:['Database Explorer','postgresql SELECT'],
+    errors:['Error Explorer','GET /fixture'],
+  }
+  const states = ['loading','empty','error','incomplete','populated']
+  const tick = () => new Promise(resolve => setTimeout(resolve, 20))
+  async function until(read) {
+    for(let i=0;i<200;i++){
+      const value=read()
+      if(value) return value
+      await tick()
+    }
+    throw new Error('Expected browser condition timed out')
+  }
+  function check(condition, message) {
+    if(!condition) throw new Error(message)
+  }
+  let step = "loading the fixture"
+  try {
+    const controls=await until(() => fixture.contentDocument?.querySelector('nav[aria-label="Fixture controls"]'))
+    const page=fixture.contentDocument
+    const [mode, state]=controls.querySelectorAll('select')
+    const values=Object.getOwnPropertyDescriptor(fixture.contentWindow.HTMLSelectElement.prototype,'value')
+    const change=(select,value)=>{
+      values.set.call(select,value)
+      select.dispatchEvent(new fixture.contentWindow.Event('change',{bubbles:true}))
+    }
+    let checked=0
+    for(const theme of ['light','dark']){
+      step = 'setting '+theme+' theme'
+      if(page.documentElement.dataset.theme!==theme) controls.querySelector('button').click()
+      await until(() => page.documentElement.dataset.theme===theme)
+      for(const [key,[title,populated]] of Object.entries(modes)){
+        change(mode,key)
+        await tick()
+        for(const status of states){
+          step = theme+' '+key+' '+status
+          change(state,status)
+          await tick()
+          check(page.querySelector('h1')?.textContent===title, key+' heading')
+          const text=page.querySelector('.performance-page').textContent
+          if(status==='loading')check(/Querying stored telemetry|Loading captured observability/.test(text),key+' loading')
+          if(status==='empty')check(/availability remains unknown|No physical database operations captured|No recorded error evidence/.test(text),key+' empty')
+          if(status==='error')check(/Retry investigation|Retry observability/.test(text),key+' error')
+          if(status==='incomplete')check(/Partial fixture telemetry|Incomplete sample/.test(text),key+' incomplete')
+          if(status==='populated')check(text.includes(populated),key+' populated')
+          checked++
+        }
+      }
+      change(mode,'traces')
+      await tick()
+      const trigger=[...page.querySelectorAll('button')].find(button=>button.textContent==='Investigate trace')
+      step = theme+' opening trace'
+      trigger.focus()
+      check(page.activeElement===trigger,theme+' trigger focus')
+      trigger.click()
+      const dialog=await until(()=>page.querySelector('[role="dialog"]'))
+      check(dialog.contains(page.activeElement),theme+' dialog focus')
+      step = theme+' closing trace'
+      page.dispatchEvent(new fixture.contentWindow.KeyboardEvent('keydown',{key:'Escape',bubbles:true}))
+      await until(()=>!page.querySelector('[role="dialog"]'))
+      step = theme+' restoring trace trigger focus'
+      await until(()=>page.activeElement===trigger)
+      check(page.activeElement===trigger,theme+' restored focus')
+    }
+    result.textContent='PASS: '+checked+' interface, theme and state checks; trace dialog focus and Escape in both themes'
+  } catch(error){
+    result.textContent='FAIL: '+step+'  -  '+error.message
+  }
+</script>
+</body>
+</html>

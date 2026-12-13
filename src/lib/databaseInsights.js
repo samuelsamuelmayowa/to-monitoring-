@@ -1,5 +1,5 @@
 export const isDatabase = s => s.span_kind === 'CLIENT' && ['mysql','postgresql','sqlite','redis','mongodb','mariadb'].includes(s.db_system)
-const operations = new Set(['SELECT','INSERT','UPDATE','DELETE','CREATE','ALTER','DROP','BEGIN','COMMIT','ROLLBACK','GET','SET','DEL','FIND','FINDONE','AGGREGATE','COUNT','PING','EXECUTE'])
+const operations = new Set(['SELECT','INSERT','UPDATE','DELETE','CREATE','ALTER','DROP','BEGIN','COMMIT','ROLLBACK','GET','SET','DEL','FIND','FINDONE','AGGREGATE','COUNT','PING','EXECUTE','INSERTONE','INSERTMANY','UPDATEONE','UPDATEMANY','DELETEONE','DELETEMANY','REPLACEONE','COUNTDOCUMENTS','ESTIMATEDDOCUMENTCOUNT','HGET','HSET','LPUSH','LRANGE','EXPIRE','TTL','MGET','MSET'])
 export const databaseName = s => `${s.db_system === 'mysql' ? 'MySQL' : s.db_system} ${operations.has(s.db_operation) ? s.db_operation : 'query'}`
 export function databaseOutcome(s) {
   if (!s.span_error) return 'Unknown'
