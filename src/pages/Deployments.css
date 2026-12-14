@@ -1,0 +1,25 @@
+.monitor-deploy-status { font-size: 12px; font-weight: 600; white-space: nowrap; }
+.monitor-deploy-status::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; border: 2px solid currentColor; }
+.monitor-deploy-status.good { color: #1a6b4f; }
+.monitor-deploy-status.good::before { background: currentColor; }
+.monitor-deploy-status.bad { color: #b3261e; }
+.monitor-deploy-status.bad::before { border-radius: 1px; background: currentColor; }
+.monitor-deploy-status.pending { color: #8a5200; }
+[data-theme='dark'] .monitor-deploy-status.good { color: #6fd6b0; }
+[data-theme='dark'] .monitor-deploy-status.bad { color: #ff9d94; }
+[data-theme='dark'] .monitor-deploy-status.pending { color: #f5c26b; }
+.monitor-timeline { display: grid; gap: 4px; font-size: 12px; margin-top: 10px; }
+.monitor-timeline-row, .monitor-timeline-scale { display: grid; grid-template-columns: minmax(70px, 130px) minmax(0, 1fr); align-items: center; gap: 12px; }
+.monitor-timeline-row > span { overflow-wrap: anywhere; }
+.monitor-timeline-track { position: relative; height: 28px; margin-inline: 12px; }
+.monitor-timeline-track::before { content: ''; position: absolute; inset: 50% -12px auto; border-top: 1px solid var(--theme-border, #ddd6ed); }
+.workspace-shell .monitor-timeline-mark { position: absolute; top: 2px; width: 24px; height: 24px; min-height: 0; padding: 0; margin-left: -12px; border: 0; background: transparent; cursor: pointer; }
+.monitor-timeline-mark::after { content: ''; position: absolute; inset: 5px; border-radius: 50%; border: 2px solid var(--theme-surface, #fff); background: var(--theme-accent, #6025b5); }
+.monitor-timeline-mark.bad::after { border-radius: 2px; background: #c4372d; }
+.monitor-timeline-mark.pending::after { border-color: #c77700; background: var(--theme-surface, #fff); }
+.monitor-timeline-mark:focus-visible { outline: 2px solid var(--theme-accent, #6025b5); border-radius: 6px; }
+.monitor-timeline-scale { color: var(--theme-muted, #645c70); display: flex; justify-content: space-between; padding-left: clamp(82px, 20%, 142px); }
+.monitor-panel-heading { font-size: 15px; font-weight: 700; margin: 14px 0 6px; }
+.monitor-investigation-panel .monitor-compare { min-width: 0; margin-top: 12px; }
+.monitor-investigation-panel .monitor-compare :is(th, td) { padding: 7px 8px 7px 0; }
+.monitor-compare td:first-child { overflow-wrap: anywhere; }

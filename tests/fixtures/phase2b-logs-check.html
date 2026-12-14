@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Log Explorer browser acceptance</title></head>
+<body>
+<p id="result" role="status">Running local fixture checks</p>
+<iframe title="Synthetic fixture" width="1100" height="750"></iframe>
+<script type="module">
+const result=document.querySelector('#result')
+const frame=document.querySelector('iframe')
+const delay=()=>new Promise(resolve=>setTimeout(resolve,20))
+async function until(read) {
+  for(let tries=0;tries<100;tries++){const value=read();if(value)return value;await delay()}
+  throw new Error('Expected browser state timed out')
+}
+function check(value,message){if(!value)throw new Error(message)}
+try {
+  let total=0
+  const surfaces=[]
+  for(const theme of ['light','dark']){
+    frame.width=theme==='light'?'1100':'390'
+    frame.src='./phase2b-logs.html?theme='+theme
+    const page=await until(()=>{
+      const doc=frame.contentDocument
+      return doc?.documentElement.dataset.theme===theme && doc.querySelector('h1') && doc
+    })
+    const card=page.querySelector('.ws-card')
+    surfaces.push(frame.contentWindow.getComputedStyle(card).backgroundColor)
+    const mode=[...page.querySelectorAll('label')].find(el=>el.textContent.includes('Fixture state')).querySelector('select')
+    const value=Object.getOwnPropertyDescriptor(frame.contentWindow.HTMLSelectElement.prototype,'value')
+    for(const [view,label] of [['simple','Simple View'],['engineering','Engineering View'],['learning','Learning View']]){
+      const button=[...page.querySelectorAll('button')].find(node=>node.textContent===label)
+      button.click()
+      await until(()=>button.getAttribute('aria-pressed')==='true')
+      for(const [key,content] of [['loading','Loading telemetry'],['empty','No retained logs'],['error','Fixture storage is unavailable'],['incomplete','one recorded time bucket'],['populated','Recorded events']]){
+        value.set.call(mode,key); mode.dispatchEvent(new frame.contentWindow.Event('change',{bubbles:true}))
+        await until(()=>page.body.textContent.includes(content))
+        if(view==='learning')check(page.body.textContent.includes('Understand the evidence'),'Learning explanations missing')
+        total++
+      }
+    }
+    const trigger=[...page.querySelectorAll('button')].find(node=>node.textContent==='Job could not finish')
+    trigger.focus(); trigger.click()
+    const dialog=await until(()=>page.querySelector('dialog[open]'))
+    check(dialog.contains(page.activeElement),'Focus did not move to log evidence')
+    const close=dialog.querySelector('button')
+    close.click()
+    await until(()=>!page.querySelector('dialog[open]') && page.activeElement===trigger)
+  }
+  check(surfaces[0]!==surfaces[1],'Light and dark fixture surfaces did not differ')
+  result.textContent='PASS: '+total+' Log Explorer view, theme and state checks; panel focus restored in both layouts'
+} catch (error) {result.textContent='FAIL: '+error.message}
+</script>
+</body>
+</html>

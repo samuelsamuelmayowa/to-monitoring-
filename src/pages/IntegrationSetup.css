@@ -4,5 +4,5 @@
 .integration-selectors select { width: 100%; padding: 10px; color: var(--theme-text, #25314a); background: var(--theme-surface, white); border: 1px solid var(--theme-border, #b6c0d0); border-radius: 8px; }
 .integration-setup pre { overflow-x: auto; max-width: 100%; white-space: pre; }
 .integration-setup summary { cursor: pointer; padding-block: 10px; }
-.integration-setup:is(select,button,summary,a):focus-visible { outline: 3px solid #7755bb; outline-offset: 3px; }
+.integration-setup :is(select,button,summary,a):focus-visible { outline: 3px solid #7755bb; outline-offset: 3px; }
 @media(max-width:600px) { .integration-selectors { display: grid; grid-template-columns: minmax(0,1fr); } }

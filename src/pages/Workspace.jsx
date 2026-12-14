@@ -1,7 +1,7 @@
 
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { Link, Navigate } from 'react-router-dom'
-import { Activity, ArrowRight, Bell, Bookmark, Building2, Check, ChevronDown, FileSearch, FolderPlus, Gauge, LayoutDashboard, LogOut, Menu, PlusCircle, Search, Settings, Terminal, Users, UserRound, X, BookOpen, Network } from 'lucide-react'
+import { Activity, ArrowRight, Bell, Bookmark, Building2, Check, ChevronDown, FileSearch, FolderPlus, Gauge, LayoutDashboard, LogOut, Menu, PlusCircle, Rocket, Search, Settings, Terminal, Users, UserRound, X, BookOpen, Network } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import './Workspace.css'
 import ApplicationsPanel from './ApplicationsPanel'
@@ -11,14 +11,24 @@ import DatabaseInsights from './DatabaseInsights'
 import LearnMonitoring from './LearnMonitoring'
 import Performance from './Performance'
 import ObservationExplorer from './ObservationExplorer'
+import LogExplorer from './LogExplorer'
+import ServiceMap from './ServiceMap'
+import Deployments from './Deployments'
+import { InvestigationNavProvider } from '../components/InvestigationNav.jsx'
 import { initialInvestigation } from '../lib/investigation.js'
 import { createWorkspaceOverviewStore } from '../lib/workspaceOverview.js'
 
 const deepUI = import.meta.env.DEV || import.meta.env.VITE_MONITORING_OBSERVABILITY_ENABLED === 'true'
+const logsUI = import.meta.env.VITE_MONITORING_LOG_EXPLORER_ENABLED === 'true'
+const mapUI = import.meta.env.VITE_MONITORING_SERVICE_MAP_ENABLED === 'true'
+const deployUI = import.meta.env.VITE_MONITORING_DEPLOYMENTS_ENABLED === 'true'
+// Pages an investigation may link to. A page that is switched off is not offered.
+const investigationPages = new Set(['Application Performance', 'API & Endpoint Explorer', 'Trace Explorer', 'Learn Monitoring',
+  ...(deepUI ? ['Database Explorer', 'Error Explorer'] : []), ...(logsUI ? ['Log Explorer'] : []), ...(mapUI ? ['Service Map'] : []), ...(deployUI ? ['Deployments'] : [])])
 const navigation = [
   ['Workspace', [['Overview', LayoutDashboard], ['Applications', Network]]],
-  ['Application Monitoring', [['Application Performance', Gauge], ['API & Endpoint Explorer', FileSearch], ['Trace Explorer', Activity], ['Database Explorer', Gauge, !deepUI && import.meta.env.VITE_MONITORING_DATABASE_INSIGHTS_ENABLED !== 'true'], ['Error Explorer', Activity, !deepUI], ['Service Map', Network, true], ['Deployments', Activity, true]]],
-  ['Observability & Security', [['Log Explorer', Terminal, true], ['Security Monitoring', Activity, true], ['Uptime Monitoring', Activity, true], ['Alerts', Bell, true]]],
+  ['Application Monitoring', [['Application Performance', Gauge], ['API & Endpoint Explorer', FileSearch], ['Trace Explorer', Activity], ['Database Explorer', Gauge, !deepUI && import.meta.env.VITE_MONITORING_DATABASE_INSIGHTS_ENABLED !== 'true'], ['Error Explorer', Activity, !deepUI], ['Service Map', Network, !mapUI], ['Deployments', Rocket, !deployUI]]],
+  ['Observability & Security', [['Log Explorer', Terminal, !logsUI], ['Security Monitoring', Activity, true], ['Uptime Monitoring', Activity, true], ['Alerts', Bell, true]]],
   ['Intelligence & Investigations', [['T.O. Intelligence', FileSearch, true], ['T.O. Splunk Studio', BookOpen, true], ['Saved Searches', Bookmark, true], ['Dashboards', Gauge, true]]],
   ['Developer Resources', [['Linux Workspace', Terminal, true], ['Learn Monitoring', BookOpen], ['Documentation', BookOpen, false, '/docs']]],
   ['Management', [['Team', Users, true], ['Settings', Settings]]],
@@ -43,6 +53,7 @@ function WorkspaceDashboard({ user }) {
   const [active, setActive] = useState('Overview')
   const [investigationFilters, setInvestigationFilters] = useState(initialInvestigation)
   const [selectedProjectId, setSelectedProjectId] = useState(null)
+  const [target, setTarget] = useState({ id: 0 })
   const [notice, setNotice] = useState('')
   const [busy, setBusy] = useState(false)
   const [logoutError, setLogoutError] = useState('')
@@ -54,7 +65,16 @@ function WorkspaceDashboard({ user }) {
   const initials = name.split(/[\s@]+/).slice(0, 2).map(part => part[0]).join('').toUpperCase()
 
   function closeDrawer() { setDrawer(false); menuButton.current?.focus() }
-  function selectPage(page) { if (page === 'Overview') void projectStore.refresh(); setActive(page); setDrawer(false); setProfile(false); setNotice('') }
+  function selectPage(page) { if (page === 'Overview') void projectStore.refresh(); setTarget(previous => ({ id: previous.id + 1 })); setActive(page); setDrawer(false); setProfile(false); setNotice('') }
+  // Guided investigation: keep the project, time range and environment, and add
+  // only the context the link carries. A one-request trace filter never follows.
+  const investigationNav = { available: investigationPages, go(page, context = {}) {
+    setInvestigationFilters(previous => ({ ...previous, trace_id: '', span_id: '', ...context.filters }))
+    selectPage(page)
+    setTarget(previous => ({ id: previous.id + 1, trace: context.trace, logSearch: context.logSearch }))
+    document.getElementById('workspace-main')?.focus({ preventScroll: true }); window.scrollTo?.(0, 0)
+  } }
+  const openTraceLogs = logsUI ? traceId => investigationNav.go('Log Explorer', { filters: { service: '' }, logSearch: { traceId } }) : undefined
   useEffect(() => {
     if (!drawer) return
     const previous = document.body.style.overflow
@@ -95,7 +115,7 @@ function WorkspaceDashboard({ user }) {
   const navItems = navigation.map(([category, items]) => <details className="ws-nav-group" key={category} open><summary>{category}</summary>{items.map(([label, Icon, planned, href]) => href
     ? <a key={label} href={href}><Icon size={18}/><span>{label}</span></a>
     : <button key={label} onClick={() => selectPage(label)} aria-current={active === label ? 'page' : undefined} className={active === label ? 'selected' : ''}><Icon size={18}/><span>{label}</span>{planned && <small>Planned</small>}</button>)}</details>)
-  return <div className="workspace-shell">
+  return <InvestigationNavProvider value={investigationNav}><div className="workspace-shell">
     <a href="#workspace-main" className="ws-skip">Skip to workspace</a>
     <header className="ws-header">
       <div className="ws-header-brand"><button ref={menuButton} className="ws-icon-button" aria-label="Open navigation menu" aria-expanded={drawer} aria-controls="workspace-drawer" onClick={() => { setDrawer(true); setProfile(false) }}><Menu size={24}/></button><Link to="/" aria-label="T.O. Monitoring homepage"><img src="/to-analytics-logo.png" alt="T.O. Analytics"/></Link><button className="ws-workspace-pill" onClick={() => setNotice('You are viewing your personal workspace. Company workspaces are coming soon.')}><Building2 size={16}/><span>Personal Workspace</span><ChevronDown size={14}/></button></div>
@@ -106,10 +126,10 @@ function WorkspaceDashboard({ user }) {
     <main id="workspace-main" className="ws-main" tabIndex={-1}>
       {logoutError && <p role="alert" className="ws-error">{logoutError}</p>}
       {notice && <div role="status" className="ws-notice"><span>{notice}</span><button className="ws-icon-button" aria-label="Dismiss notification" onClick={() => setNotice('')}><X size={18}/></button></div>}
-      {active === 'Overview' ? <Overview state={projectState} onRefresh={projectStore.refresh} onApplications={() => selectPage('Applications')} onInvestigate={id => { setSelectedProjectId(id); selectPage('Application Performance') }} /> : active === 'Applications' ? <ApplicationsPanel user={user} projectStore={projectStore} projectState={projectState} selectedProjectId={selectedProjectId} onSelectProject={setSelectedProjectId} /> : ['Application Performance', 'API & Endpoint Explorer', 'Trace Explorer'].includes(active) ? <Performance projectState={projectState} selectedProjectId={selectedProjectId} onSelectProject={setSelectedProjectId} filters={investigationFilters} onFilters={setInvestigationFilters} mode={active === 'Trace Explorer' ? 'traces' : active === 'API & Endpoint Explorer' ? 'endpoints' : 'performance'} onNavigate={selectPage}/> : deepUI && ['Database Explorer','Error Explorer'].includes(active) ? <ObservationExplorer mode={active === 'Database Explorer' ? 'database' : 'errors'} projectState={projectState} selectedProjectId={selectedProjectId} onSelectProject={setSelectedProjectId} filters={investigationFilters} onFilters={setInvestigationFilters}/> : active === 'Legacy Trace Explorer' ? <TraceExplorer projectStore={projectStore} projectState={projectState} selectedProjectId={selectedProjectId} onSelectProject={setSelectedProjectId} onApplications={() => selectPage('Applications')} /> : active === 'Database Explorer' && import.meta.env.VITE_MONITORING_DATABASE_INSIGHTS_ENABLED === 'true' ? <DatabaseInsights key={selectedProjectId} projectId={projectState.projects.find(p => p.id === selectedProjectId)?.id || projectState.projects[0]?.id}/> : active === 'Learn Monitoring' ? <LearnMonitoring/> : <section className="ws-card ws-section-page"><span className="ws-badge ws-purple">Planned capability</span><h1>{active}</h1>{active === 'Settings' ? <><h2>Your account</h2><p><strong>{name}</strong><br/>{user.email}</p><p>Workspace preferences are coming soon.</p></> : <><div className="ws-empty-icon">{active === 'Applications' ? <FolderPlus size={36}/> : <Search size={36}/>}</div><h2>{active === 'Applications' ? 'Connect your first application' : `Your ${active.toLowerCase()} will appear here`}</h2><p>{active === 'Applications' ? 'Application registration and ingestion setup are being built. No applications have been created by this preview.' : 'This section is being built. Live workspace data is not connected yet.'}</p></>}<button className="ws-secondary" onClick={() => selectPage('Overview')}>Back to overview<ArrowRight size={16}/></button></section>}
+      {active === 'Overview' ? <Overview state={projectState} onRefresh={projectStore.refresh} onApplications={() => selectPage('Applications')} onInvestigate={id => { setSelectedProjectId(id); selectPage('Application Performance') }} /> : active === 'Applications' ? <ApplicationsPanel user={user} projectStore={projectStore} projectState={projectState} selectedProjectId={selectedProjectId} onSelectProject={setSelectedProjectId} /> : ['Application Performance', 'API & Endpoint Explorer', 'Trace Explorer'].includes(active) ? <Performance key={active + target.id} initialTrace={target.trace} projectState={projectState} selectedProjectId={selectedProjectId} onSelectProject={setSelectedProjectId} filters={investigationFilters} onFilters={setInvestigationFilters} mode={active === 'Trace Explorer' ? 'traces' : active === 'API & Endpoint Explorer' ? 'endpoints' : 'performance'} onNavigate={selectPage} onRelatedLogs={openTraceLogs}/> : logsUI && active === 'Log Explorer' ? <LogExplorer key={target.id} initialSearch={target.logSearch} projectState={projectState} selectedProjectId={selectedProjectId} onSelectProject={setSelectedProjectId} filters={investigationFilters} onFilters={setInvestigationFilters}/> : mapUI && active === 'Service Map' ? <ServiceMap key={target.id} projectState={projectState} selectedProjectId={selectedProjectId} onSelectProject={setSelectedProjectId} filters={investigationFilters} onFilters={setInvestigationFilters} onTraceLogs={openTraceLogs}/> : deployUI && active === 'Deployments' ? <Deployments key={target.id} projectState={projectState} selectedProjectId={selectedProjectId} onSelectProject={setSelectedProjectId} filters={investigationFilters} onFilters={setInvestigationFilters}/> : deepUI && ['Database Explorer','Error Explorer'].includes(active) ? <ObservationExplorer mode={active === 'Database Explorer' ? 'database' : 'errors'} projectState={projectState} selectedProjectId={selectedProjectId} onSelectProject={setSelectedProjectId} filters={investigationFilters} onFilters={setInvestigationFilters}/> : active === 'Legacy Trace Explorer' ? <TraceExplorer projectStore={projectStore} projectState={projectState} selectedProjectId={selectedProjectId} onSelectProject={setSelectedProjectId} onApplications={() => selectPage('Applications')} /> : active === 'Database Explorer' && import.meta.env.VITE_MONITORING_DATABASE_INSIGHTS_ENABLED === 'true' ? <DatabaseInsights key={selectedProjectId} projectId={projectState.projects.find(p => p.id === selectedProjectId)?.id || projectState.projects[0]?.id}/> : active === 'Learn Monitoring' ? <LearnMonitoring/> : <section className="ws-card ws-section-page"><span className="ws-badge ws-purple">Planned capability</span><h1>{active}</h1>{active === 'Settings' ? <><h2>Your account</h2><p><strong>{name}</strong><br/>{user.email}</p><p>Workspace preferences are coming soon.</p></> : <><div className="ws-empty-icon">{active === 'Applications' ? <FolderPlus size={36}/> : <Search size={36}/>}</div><h2>{active === 'Applications' ? 'Connect your first application' : `Your ${active.toLowerCase()} will appear here`}</h2><p>{active === 'Applications' ? 'Application registration and ingestion setup are being built. No applications have been created by this preview.' : 'This section is being built. Live workspace data is not connected yet.'}</p></>}<button className="ws-secondary" onClick={() => selectPage('Overview')}>Back to overview<ArrowRight size={16}/></button></section>}
       <footer className="ws-footer">T.O. Monitoring <span>Built by T.O. Analytics</span></footer>
     </main>
-  </div>
+  </div></InvestigationNavProvider>
 }
 
 

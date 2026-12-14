@@ -1,0 +1,60 @@
+/* Shared by every monitoring screen. Page-specific rules stay beside the page. */
+.monitor-view-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.monitor-view-picker { display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 3px; border: 1px solid var(--theme-border, #ddd6ed); border-radius: 10px; background: var(--theme-surface, #fff); }
+.workspace-shell .monitor-view-picker button { border: 0; background: transparent; box-shadow: none; padding: 6px 11px; min-height: 32px; border-radius: 7px; font-size: 12px; }
+.workspace-shell .monitor-view-picker [aria-pressed=true] { background: var(--theme-accent, #6025b5); color: var(--theme-surface, #fff); }
+.workspace-shell .monitor-view-tools > .ws-secondary { padding: 8px 11px; min-height: 38px; font-size: 12px; }
+.monitor-compact-metrics { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit,minmax(min(100%,130px),1fr)); margin: 0; }
+.monitor-compact-metrics > div { padding: 12px; }
+.monitor-compact-metrics dt { color: var(--theme-muted, #645c70); font-size: .85rem; }
+.monitor-compact-metrics dd { margin: 5px 0 0; font-weight: 650; font-size: 1.1rem; overflow-wrap: anywhere; }
+.monitor-compact-metrics details { font-size: 12px; color: var(--theme-muted, #645c70); margin-top: 4px; }
+.monitor-compact-metrics summary { cursor: pointer; }
+
+.monitor-findings { display: grid; gap: 10px; }
+.monitor-finding { padding: 14px 16px; border-left: 4px solid var(--theme-accent, #6025b5); }
+.monitor-finding.review { border-left-color: #c77700; }
+.monitor-finding h3 { font-size: 15px; font-weight: 700; margin: 0; }
+.monitor-finding p { font-size: 13px; line-height: 1.6; margin: 4px 0 8px; }
+.monitor-finding dl { display: grid; grid-template-columns: max-content minmax(0,1fr); gap: 3px 12px; margin: 0; font-size: 13px; line-height: 1.55; }
+.monitor-finding dt { color: var(--theme-muted, #645c70); }
+.monitor-finding dd { margin: 0; overflow-wrap: anywhere; }
+.monitor-finding .ws-secondary { margin-top: 10px; font-size: 12px; padding: 7px 11px; }
+@media(max-width:560px) { .monitor-finding dl { grid-template-columns: minmax(0,1fr); gap: 0; } .monitor-finding dd { margin-bottom: 6px; } }
+
+.monitor-investigation-panel { position: fixed; inset: 0 0 0 auto; margin: 0; width: min(100%, 540px); max-width: none; height: 100%; max-height: none; padding: 0; border-radius: 0; overflow: auto; color: var(--theme-text, #272034); background: var(--theme-surface, #fff); }
+.monitor-investigation-panel::backdrop { background: #150d29a0; }
+.monitor-panel-body { padding: 18px; min-height: 100%; }
+.monitor-panel-body > p, .monitor-panel-body details > p { font-size: 13px; line-height: 1.65; margin: 8px 0; }
+.monitor-investigation-panel .te-heading { flex-direction: row; align-items: center; }
+.monitor-investigation-panel .te-heading h2 { overflow-wrap: anywhere; }
+.monitor-investigation-panel .te-heading button { width: auto; padding: 7px 12px; }
+.monitor-investigation-panel summary { cursor: pointer; padding-block: 6px; }
+.monitor-details { display: grid; gap: 5px 12px; grid-template-columns: max-content minmax(0,1fr); margin: 10px 0; font-size: 13px; }
+.monitor-details dt { color: var(--theme-muted, #645c70); }
+.monitor-details dd { margin: 0; overflow-wrap: anywhere; }
+
+.monitor-related { margin-top: 14px; font-size: 13px; }
+.monitor-related ul { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 4px; }
+.monitor-related li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.monitor-related li span { color: var(--theme-muted, #645c70); }
+.workspace-shell .monitor-related .ws-secondary { margin: 0; gap: 5px; }
+
+.monitor-glossary-term { margin: .55rem 0; }
+.monitor-glossary-term summary { cursor: pointer; font-weight: 600; }
+.monitor-glossary-term p { margin: .35rem 0; max-width: 66ch; font-size: 13px; line-height: 1.6; }
+.monitor-learning-topics { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,260px),1fr)); column-gap: 20px; align-items: start; }
+.monitor-learning-links { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; }
+.monitor-learning a { text-decoration: underline; }
+.monitor-term { position: relative; display: inline; }
+.monitor-term > button { all: unset; cursor: help; text-decoration: underline dotted; text-underline-offset: 3px; }
+.monitor-term > button:focus-visible { outline: 2px solid var(--theme-accent, #6025b5); outline-offset: 2px; border-radius: 3px; }
+.monitor-term-card { position: absolute; z-index: 20; top: calc(100% + 6px); left: 0; width: min(270px, 70vw); padding: 10px 12px; border-radius: 10px; border: 1px solid var(--theme-border, #ddd6ed); background: var(--theme-surface, #fff); color: var(--theme-text, #272034); box-shadow: 0 10px 28px #0003; font-size: 12px; font-weight: 400; line-height: 1.55; white-space: normal; text-align: left; }
+.monitor-term-card em { display: block; margin-top: 5px; color: var(--theme-muted, #645c70); font-style: normal; }
+.monitor-stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.monitor-stack > .perf-panel { margin-top: 0; }
+.monitor-filters { padding-block: 8px; }
+.monitor-filters .perf-controls { padding-block: 7px; gap: 8px; }
+.monitor-filters .perf-controls .ws-secondary { padding: 8px 11px; min-height: 38px; }
+.performance-page .monitor-findings { margin-top: 12px; }
+.monitor-stack .monitor-findings { margin-top: 0; }

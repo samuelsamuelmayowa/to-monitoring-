@@ -7,7 +7,7 @@ function validStatus(value) {
   return value
 }
 
-export function summarizeWorkspace(state) {
+export function summarizeWorkspace(state, { logs = false } = {}) {
   const completeList = state.applicationCount !== null && state.applicationCount === state.projects.length
   const statuses = state.projects.map(project => state.statuses[project.id])
   const known = completeList && statuses.every(item => item?.data)
@@ -17,7 +17,7 @@ export function summarizeWorkspace(state) {
     { title: 'Sign in', subtitle: 'Your verified personal account', state: 'Done' },
     { title: 'Register an application', subtitle: 'Add your Node.js application', state: state.applicationCount === null ? 'Unknown' : state.applicationCount > 0 ? 'Done' : 'Current' },
     { title: 'Connect OpenTelemetry', subtitle: 'An authenticated HTTP server span received in the last 10 minutes', state: connected ? 'Done' : connectionKnown ? state.projects.length ? 'Current' : 'Pending' : 'Unknown' },
-    { title: 'Collect application logs', subtitle: 'Log ingestion is not available yet', state: 'Planned' },
+    { title: 'Collect application logs', subtitle: logs ? 'Turn it on for each application in Log Explorer' : 'Log ingestion is not available yet', state: logs ? 'Optional' : 'Planned' },
     { title: 'Create a dashboard', subtitle: 'Dashboard persistence is not available yet', state: 'Planned' },
   ]
   const verified = steps.slice(0, 3).filter(step => step.state === 'Done').length

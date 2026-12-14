@@ -28,6 +28,7 @@ test('one registered MAFACONNECT application is one application before telemetry
   assert.equal(summary.connected, false)
   assert.equal(summary.progress, 67)
   assert.deepEqual(summary.steps.map(step => step.state), ['Done', 'Done', 'Current', 'Planned', 'Planned'])
+  assert.equal(summarizeWorkspace(store.getSnapshot(), { logs: true }).steps[3].state, 'Optional')
 })
 
 test('535 historic HTTP spans and fresh database telemetry preserve counts without claiming connection', async () => {
