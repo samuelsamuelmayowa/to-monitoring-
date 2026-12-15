@@ -69,4 +69,9 @@ test('all five interfaces distinguish pending, failed, empty, partial and record
   assert.match(render({state:{report:{...emptyReport,database}}}),/postgresql SELECT/)
   const errors={occurrences:1,groups:[{category:'http_server_error',http_status:500,endpoint:'/controlled',count:1,versions:[],traces:[request.trace_id]}]}
   assert.match(render({mode:'errors',state:{report:{...emptyReport,errors}}}),/\/controlled/)
+  // A request with no matched route (usually a 404) is not a missing parent.
+  const unmatched=(method)=>({occurrences:1,groups:[{category:'http_client_error',http_status:404,method,endpoint:null,count:1,versions:[],traces:[request.trace_id]}]})
+  const html=render({mode:'errors',state:{report:{...emptyReport,errors:unmatched('GET')}}})
+  assert.match(html,/GET Route unavailable/); assert.doesNotMatch(html,/No verified HTTP parent/)
+  assert.match(render({mode:'errors',state:{report:{...emptyReport,errors:unmatched(null)}}}),/No verified HTTP parent/)
 })
